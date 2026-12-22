@@ -83,6 +83,24 @@ class _RtcmRecordPanelState extends State<RtcmRecordPanel> {
               const SizedBox(height: 24),
               _buildStatusCard(recorder, ntripConnected, deviceConnected),
               const SizedBox(height: 16),
+              const Text(
+                '录制来源',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              for (final source in RtcmSource.values)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  dense: true,
+                  title: Text(source.label, style: const TextStyle(fontSize: 14)),
+                  value: recorder.selectedSources.contains(source),
+                  onChanged: isRecording
+                      ? null
+                      : (value) => recorder.setSourceSelected(source, value!),
+                ),
+              if (recorder.selectedSources.isEmpty)
+                const Text('请至少选择一个录制来源', style: TextStyle(color: Colors.red)),
+              const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
                 height: 50,
@@ -93,7 +111,11 @@ class _RtcmRecordPanelState extends State<RtcmRecordPanel> {
                     backgroundColor: isRecording ? Colors.red : Colors.blue,
                     foregroundColor: Colors.white,
                   ),
-                  onPressed: isRecording ? recorder.stop : recorder.start,
+                  onPressed: isRecording
+                      ? recorder.stop
+                      : recorder.canStart
+                          ? recorder.start
+                          : null,
                 ),
               ),
               if (recorder.error != null) ...[

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../rtcm.dart';
 
 /// RTCM 数据来源，每个来源录制到各自的文件
@@ -70,6 +71,7 @@ class RtcmRecording {
 
 class RtcmRecorderProvider extends ChangeNotifier {
   static const String _extension = '.rtcm';
+  static const String _sourcesKey = 'rtcm_record_sources';
 
   final Future<Directory> Function() _resolveDirectory;
 
@@ -79,6 +81,7 @@ class RtcmRecorderProvider extends ChangeNotifier {
   DateTime? _startTime;
   String? _error;
   String? _directoryPath;
+  Set<RtcmSource> _selectedSources = RtcmSource.values.toSet();
   Map<RtcmSource, RtcmTrack> _tracks = {};
   List<RtcmRecording> _recordings = [];
 
@@ -86,6 +89,8 @@ class RtcmRecorderProvider extends ChangeNotifier {
       : _resolveDirectory = resolveDirectory ?? _defaultDirectory;
 
   bool get isRecording => _isRecording;
+  Set<RtcmSource> get selectedSources => Set.unmodifiable(_selectedSources);
+  bool get canStart => !_isRecording && _selectedSources.isNotEmpty;
   DateTime? get startTime => _startTime;
   String? get error => _error;
   String? get directoryPath => _directoryPath;
@@ -93,6 +98,28 @@ class RtcmRecorderProvider extends ChangeNotifier {
   /// 当前（或上一次）录制中各来源的状态
   Map<RtcmSource, RtcmTrack> get tracks => Map.unmodifiable(_tracks);
   List<RtcmRecording> get recordings => List.unmodifiable(_recordings);
+
+  Future<void> loadSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getStringList(_sourcesKey);
+    if (saved == null || _isRecording) return;
+    _selectedSources =
+        RtcmSource.values.where((source) => saved.contains(source.name)).toSet();
+    _notify();
+  }
+
+  /// 选择是否录制某个来源，录制过程中不可更改
+  Future<void> setSourceSelected(RtcmSource source, bool selected) async {
+    if (_isRecording || _isStarting) return;
+    _selectedSources = {
+      for (final value in RtcmSource.values)
+        if (value == source ? selected : _selectedSources.contains(value)) value,
+    };
+    _notify();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+        _sourcesKey, [for (final value in _selectedSources) value.name]);
+  }
 
   static Future<Directory> _defaultDirectory() async {
     final base = (Platform.isAndroid ? await getExternalStorageDirectory() : null) ??
@@ -108,7 +135,7 @@ class RtcmRecorderProvider extends ChangeNotifier {
   }
 
   Future<void> start() async {
-    if (_isRecording || _isStarting) return;
+    if (!canStart || _isStarting) return;
     _isStarting = true;
 
     try {
@@ -118,7 +145,7 @@ class RtcmRecorderProvider extends ChangeNotifier {
       final now = DateTime.now();
       final prefix = '${directory.path}${Platform.pathSeparator}${_formatTime(now)}';
       _tracks = {
-        for (final source in RtcmSource.values)
+        for (final source in _selectedSources)
           source: RtcmTrack('${prefix}_${source.fileTag}$_extension'),
       };
       _startTime = now;
@@ -135,7 +162,8 @@ class RtcmRecorderProvider extends ChangeNotifier {
   void addData(RtcmSource source, List<int> data) {
     if (!_isRecording) return;
 
-    final track = _tracks[source]!;
+    final track = _tracks[source];
+    if (track == null) return;
     try {
       final frames = track._extractor.add(data);
       if (frames.isEmpty) return;

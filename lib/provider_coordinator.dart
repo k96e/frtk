@@ -47,6 +47,7 @@ class ProviderCoordinator {
     });
 
     ntripProvider.loadSettings();
+    rtcmRecorder.loadSettings();
     deviceProvider.scanDevices();
   }
 

@@ -6,6 +6,7 @@ import 'providers/gnss_provider.dart';
 import 'providers/ntrip_provider.dart';
 import 'providers/log_provider.dart';
 import 'providers/rtcm_recorder_provider.dart';
+import 'providers/record_provider.dart';
 
 
 class ProviderCoordinator {
@@ -22,6 +23,7 @@ class ProviderCoordinator {
     final ntripProvider = context.read<NtripProvider>();
     final logProvider = context.read<LogProvider>();
     final rtcmRecorder = context.read<RtcmRecorderProvider>();
+    final recordProvider = context.read<RecordProvider>();
 
     _deviceDataSubscription = deviceProvider.dataStream.listen((data) {
       // 串口数据按字节逐一转换为字符，codeUnits 即原始字节
@@ -48,6 +50,7 @@ class ProviderCoordinator {
 
     ntripProvider.loadSettings();
     rtcmRecorder.loadSettings();
+    recordProvider.loadRecords();
     deviceProvider.scanDevices();
   }
 

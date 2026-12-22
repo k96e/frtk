@@ -8,6 +8,7 @@ import 'package:frtk/providers/device_provider.dart';
 import 'package:frtk/providers/gnss_provider.dart';
 import 'package:frtk/providers/log_provider.dart';
 import 'package:frtk/providers/ntrip_provider.dart';
+import 'package:frtk/providers/record_provider.dart';
 import 'package:frtk/providers/rtcm_recorder_provider.dart';
 import 'package:frtk/widgets/rtcm_record_panel.dart';
 import 'package:provider/provider.dart';
@@ -72,6 +73,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => GnssProvider()),
         ChangeNotifierProvider(create: (_) => NtripProvider()),
         ChangeNotifierProvider(create: (_) => LogProvider()),
+        ChangeNotifierProvider(create: (_) => RecordProvider()),
         ChangeNotifierProvider(
           create: (_) => RtcmRecorderProvider(resolveDirectory: () async => directory),
         ),

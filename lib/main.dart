@@ -5,6 +5,7 @@ import 'providers/gnss_provider.dart';
 import 'providers/ntrip_provider.dart';
 import 'providers/log_provider.dart';
 import 'providers/rtcm_recorder_provider.dart';
+import 'providers/record_provider.dart';
 import 'provider_coordinator.dart';
 import 'map.dart';
 import 'widgets/device_panel.dart';
@@ -13,6 +14,7 @@ import 'widgets/log_panel.dart';
 import 'widgets/ntrip_panel.dart';
 import 'widgets/rtcm_record_panel.dart';
 import 'widgets/satellite_panel.dart';
+import 'widgets/record_panel.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,6 +27,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => NtripProvider()),
         ChangeNotifierProvider(create: (_) => LogProvider()),
         ChangeNotifierProvider(create: (_) => RtcmRecorderProvider()),
+        ChangeNotifierProvider(create: (_) => RecordProvider()),
       ],
       child: const MyApp(),
     ),
@@ -134,6 +137,16 @@ class _GpsUsbPageState extends State<GpsUsbPage> {
                 },
               ),
               ListTile(
+                leading: const Icon(Icons.table_chart),
+                title: const Text('数据记录'),
+                selected: _selectedIndex == 6,
+                selectedTileColor: Colors.blue.withOpacity(0.1),
+                onTap: () {
+                  setState(() => _selectedIndex = 6);
+                  Navigator.pop(context);
+                },
+              ),
+              ListTile(
                 leading: const Icon(Icons.map),
                 title: const Text('地图定位'),
                 selected: _selectedIndex == 4,
@@ -169,10 +182,10 @@ class _GpsUsbPageState extends State<GpsUsbPage> {
                 trailing: context.watch<RtcmRecorderProvider>().isRecording
                     ? const Text('录制中', style: TextStyle(color: Colors.red))
                     : null,
-                selected: _selectedIndex == 6,
+                selected: _selectedIndex == 7,
                 selectedTileColor: Colors.blue.withOpacity(0.1),
                 onTap: () {
-                  setState(() => _selectedIndex = 6);
+                  setState(() => _selectedIndex = 7);
                   Navigator.pop(context);
                 },
               ),
@@ -252,6 +265,7 @@ class _GpsUsbPageState extends State<GpsUsbPage> {
                     ],
                   ),
                 ),
+                _buildAutoRecordIndicator(),
                 if (connectedDevice != null) ...[
                   GestureDetector(
                     onTap: () {
@@ -295,6 +309,53 @@ class _GpsUsbPageState extends State<GpsUsbPage> {
     );
   }
 
+  /// 自动记录进行中时显示，点击跳转到数据记录页。
+  Widget _buildAutoRecordIndicator() {
+    return Consumer<RecordProvider>(
+      builder: (context, recordProvider, child) {
+        if (!recordProvider.isAutoRecording) return const SizedBox.shrink();
+
+        return Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: GestureDetector(
+            onTap: () => setState(() => _selectedIndex = 6),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.red.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: Colors.red),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const _BlinkingDot(color: Colors.red),
+                      const SizedBox(width: 4),
+                      Text(
+                        "记录中",
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.red[700],
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    "${recordProvider.autoRecordCount} 点",
+                    style: const TextStyle(fontSize: 10, color: Colors.grey),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildMainContent() {
     switch (_selectedIndex) {
       case 0:
@@ -310,9 +371,47 @@ class _GpsUsbPageState extends State<GpsUsbPage> {
       case 5:
         return const SatellitePanel();
       case 6:
+        return const RecordPanel();
+      case 7:
         return const RtcmRecordPanel();
       default:
         return const Center(child: Text('未知面板'));
     }
+  }
+}
+/// 以 1 秒为周期明暗交替的小圆点，用于提示正在记录。
+class _BlinkingDot extends StatefulWidget {
+  final Color color;
+
+  const _BlinkingDot({required this.color});
+
+  @override
+  State<_BlinkingDot> createState() => _BlinkingDotState();
+}
+
+class _BlinkingDotState extends State<_BlinkingDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 500),
+    lowerBound: 0.2,
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _controller,
+      child: Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
+      ),
+    );
   }
 }

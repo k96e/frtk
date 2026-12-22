@@ -5,10 +5,12 @@ import 'providers/device_provider.dart';
 import 'providers/gnss_provider.dart';
 import 'providers/ntrip_provider.dart';
 import 'providers/log_provider.dart';
+import 'providers/rtcm_recorder_provider.dart';
 
 
 class ProviderCoordinator {
   StreamSubscription? _deviceDataSubscription;
+  StreamSubscription? _ntripDataSubscription;
   bool _isInitialized = false;
 
   void initialize(BuildContext context) {
@@ -19,8 +21,11 @@ class ProviderCoordinator {
     final gnssProvider = context.read<GnssProvider>();
     final ntripProvider = context.read<NtripProvider>();
     final logProvider = context.read<LogProvider>();
+    final rtcmRecorder = context.read<RtcmRecorderProvider>();
 
     _deviceDataSubscription = deviceProvider.dataStream.listen((data) {
+      // 串口数据按字节逐一转换为字符，codeUnits 即原始字节
+      rtcmRecorder.addData(RtcmSource.device, data.codeUnits);
       gnssProvider.processData(data);
 
       _extractNmeaLines(data, (line) {
@@ -35,6 +40,10 @@ class ProviderCoordinator {
           logProvider.addLog('[RTCM 二进制数据]');
         }
       });
+    });
+
+    _ntripDataSubscription = ntripProvider.dataStream.listen((data) {
+      rtcmRecorder.addData(RtcmSource.ntrip, data);
     });
 
     ntripProvider.loadSettings();
@@ -59,6 +68,8 @@ class ProviderCoordinator {
   void dispose() {
     _deviceDataSubscription?.cancel();
     _deviceDataSubscription = null;
+    _ntripDataSubscription?.cancel();
+    _ntripDataSubscription = null;
     _isInitialized = false;
   }
 }

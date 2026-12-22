@@ -9,6 +9,7 @@
 - 在地图上展示当前位置
 - NMEA协议GGA GST解析
 - 连接NTRIP服务获取差分数据 (进行RTK定位，需要接收机支持)
+- 录制NTRIP和接收机输出的原始RTCM消息到.rtcm文件
 
 ## Requirements
 

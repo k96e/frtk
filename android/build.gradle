@@ -3,6 +3,41 @@ allprojects {
         google()
         mavenCentral()
     }
+
+    // The Kotlin Gradle plugin pulls the whole kotlin-stdlib family (stdlib,
+    // -common, -jdk7, -jdk8) in at its own version. Pin them to one version so
+    // the set stays consistent and resolvable.
+    configurations.all {
+        resolutionStrategy.eachDependency { details ->
+            if (details.requested.group == "org.jetbrains.kotlin"
+                    && details.requested.name.startsWith("kotlin-stdlib")) {
+                details.useVersion "1.9.0"
+            }
+        }
+    }
+}
+
+// Gradle here runs on JDK 21, so Kotlin would otherwise infer jvmTarget 21,
+// which the Kotlin plugin in use does not support. Pin Java/Kotlin targets to
+// 1.8 for every Android module (app + plugins); this also keeps AGP off the
+// jlink/jdkImage path, which is broken on JDK 21. Must be registered before
+// the evaluationDependsOn(":app") block below, which evaluates projects early.
+subprojects {
+    afterEvaluate { proj ->
+        if (proj.hasProperty("android")) {
+            proj.android {
+                compileOptions {
+                    sourceCompatibility JavaVersion.VERSION_1_8
+                    targetCompatibility JavaVersion.VERSION_1_8
+                }
+                if (proj.plugins.hasPlugin("org.jetbrains.kotlin.android")) {
+                    kotlinOptions {
+                        jvmTarget = "1.8"
+                    }
+                }
+            }
+        }
+    }
 }
 
 rootProject.buildDir = "../build"

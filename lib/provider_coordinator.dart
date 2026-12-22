@@ -5,6 +5,7 @@ import 'providers/device_provider.dart';
 import 'providers/gnss_provider.dart';
 import 'providers/ntrip_provider.dart';
 import 'providers/log_provider.dart';
+import 'providers/record_provider.dart';
 
 
 class ProviderCoordinator {
@@ -19,6 +20,7 @@ class ProviderCoordinator {
     final gnssProvider = context.read<GnssProvider>();
     final ntripProvider = context.read<NtripProvider>();
     final logProvider = context.read<LogProvider>();
+    final recordProvider = context.read<RecordProvider>();
 
     _deviceDataSubscription = deviceProvider.dataStream.listen((data) {
       gnssProvider.processData(data);
@@ -38,6 +40,7 @@ class ProviderCoordinator {
     });
 
     ntripProvider.loadSettings();
+    recordProvider.loadRecords();
     deviceProvider.scanDevices();
   }
 

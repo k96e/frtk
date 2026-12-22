@@ -4,6 +4,7 @@ import 'providers/device_provider.dart';
 import 'providers/gnss_provider.dart';
 import 'providers/ntrip_provider.dart';
 import 'providers/log_provider.dart';
+import 'providers/rtcm_recorder_provider.dart';
 import 'providers/record_provider.dart';
 import 'provider_coordinator.dart';
 import 'map.dart';
@@ -11,6 +12,7 @@ import 'widgets/device_panel.dart';
 import 'widgets/data_panel.dart';
 import 'widgets/log_panel.dart';
 import 'widgets/ntrip_panel.dart';
+import 'widgets/rtcm_record_panel.dart';
 import 'widgets/satellite_panel.dart';
 import 'widgets/record_panel.dart';
 
@@ -24,6 +26,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => GnssProvider()),
         ChangeNotifierProvider(create: (_) => NtripProvider()),
         ChangeNotifierProvider(create: (_) => LogProvider()),
+        ChangeNotifierProvider(create: (_) => RtcmRecorderProvider()),
         ChangeNotifierProvider(create: (_) => RecordProvider()),
       ],
       child: const MyApp(),
@@ -170,6 +173,19 @@ class _GpsUsbPageState extends State<GpsUsbPage> {
                 selectedTileColor: Colors.blue.withOpacity(0.1),
                 onTap: () {
                   setState(() => _selectedIndex = 3);
+                  Navigator.pop(context);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.fiber_manual_record),
+                title: const Text('RTCM 录制'),
+                trailing: context.watch<RtcmRecorderProvider>().isRecording
+                    ? const Text('录制中', style: TextStyle(color: Colors.red))
+                    : null,
+                selected: _selectedIndex == 7,
+                selectedTileColor: Colors.blue.withOpacity(0.1),
+                onTap: () {
+                  setState(() => _selectedIndex = 7);
                   Navigator.pop(context);
                 },
               ),
@@ -356,6 +372,8 @@ class _GpsUsbPageState extends State<GpsUsbPage> {
         return const SatellitePanel();
       case 6:
         return const RecordPanel();
+      case 7:
+        return const RtcmRecordPanel();
       default:
         return const Center(child: Text('未知面板'));
     }

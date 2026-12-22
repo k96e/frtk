@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../ntrip.dart';
@@ -17,7 +18,10 @@ class NtripProvider extends ChangeNotifier {
   
   final Map<int, int> _rtcmStats = {};
   final List<int> _buffer = [];
+  final _dataController = StreamController<Uint8List>.broadcast();
 
+  /// 从 NTRIP 服务器收到的原始数据
+  Stream<Uint8List> get dataStream => _dataController.stream;
   bool get isConnected => _isConnected;
   String get status => _status;
   int get rtcmBytesCount => _rtcmBytesCount;
@@ -100,6 +104,7 @@ class NtripProvider extends ChangeNotifier {
       onDataReceived: (data) {
         _rtcmBytesCount += data.length;
         _parseRtcmStats(data);
+        _dataController.add(data);
         onDataReceived(data);
 
         if (_rtcmBytesCount % 100 < data.length) {
@@ -175,6 +180,7 @@ class NtripProvider extends ChangeNotifier {
   @override
   void dispose() {
     disconnect();
+    _dataController.close();
     super.dispose();
   }
 }

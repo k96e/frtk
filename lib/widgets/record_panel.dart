@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/gnss_provider.dart';
 import '../providers/record_provider.dart';
 import '../record_export.dart';
+import 'export_sheet.dart';
 
 class RecordPanel extends StatefulWidget {
   const RecordPanel({super.key});
@@ -68,14 +69,12 @@ class _RecordPanelState extends State<RecordPanel> {
 
     setState(() => _isExporting = true);
     try {
-      final result = await exportGeoJson(recordProvider);
-      if (result.cancelled) {
-        _showMessage("已取消导出");
-      } else {
-        _showMessage("已导出到 ${result.path}");
-      }
-    } catch (e) {
-      _showMessage("导出失败: $e");
+      await showExportSheet(
+        context,
+        title: '导出 GeoJSON',
+        mimeType: geoJsonMimeType,
+        prepareFile: () => writeGeoJsonFile(recordProvider),
+      );
     } finally {
       if (mounted) setState(() => _isExporting = false);
     }
@@ -219,7 +218,7 @@ class _RecordPanelState extends State<RecordPanel> {
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.save_alt),
+                        : const Icon(Icons.ios_share),
                     label: Text(_isExporting ? '导出中…' : '导出 GeoJSON'),
                   ),
                 ),

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../record_storage.dart';
 import 'gnss_provider.dart';
 
 
@@ -200,15 +201,8 @@ class RecordProvider extends ChangeNotifier {
   bool get isEmpty => _records.isEmpty;
   bool get isLoaded => _isLoaded;
 
-  Future<Directory> _resolveDirectory() async {
-    var dir = _directory;
-    if (dir == null) {
-      dir = await getApplicationSupportDirectory();
-      await dir.create(recursive: true);
-      _directory = dir;
-    }
-    return dir;
-  }
+  Future<Directory> _resolveDirectory() async =>
+      _directory ??= await resolveRecordDirectory();
 
   Future<File> _recordsFile() async =>
       File('${(await _resolveDirectory()).path}/$_recordsFileName');
@@ -220,6 +214,9 @@ class RecordProvider extends ChangeNotifier {
   Future<void> loadRecords() async {
     if (_isLoaded) return;
     _isLoaded = true;
+
+    // 放入写入队列，使此后新增的记录都等迁移完成后再写入
+    await _enqueue(_migrateFromSupportDirectory);
 
     try {
       final file = await _recordsFile();
@@ -270,6 +267,41 @@ class RecordProvider extends ChangeNotifier {
       // 计数器损坏时回退到按最大点号推算
     }
     return null;
+  }
+
+  /// 早期版本把记录文件存在应用内部目录，搬到与 RTCM 录制相同的目录。
+  Future<void> _migrateFromSupportDirectory() async {
+    Directory? oldDirectory;
+    try {
+      oldDirectory = await getApplicationSupportDirectory();
+      final oldRecords = File('${oldDirectory.path}/$_recordsFileName');
+      final newRecords = await _recordsFile();
+      if (!await oldRecords.exists() || await newRecords.exists()) return;
+
+      final oldMeta = File('${oldDirectory.path}/$_metaFileName');
+      final hasMeta = await oldMeta.exists();
+      if (hasMeta) await oldMeta.copy((await _metaFile()).path);
+      // 先复制再改名，中途退出不会留下不完整的记录文件
+      final copied = await oldRecords.copy('${newRecords.path}.tmp');
+      await copied.rename(newRecords.path);
+
+      await oldRecords.delete();
+      if (hasMeta) await oldMeta.delete();
+    } catch (e) {
+      debugPrint('迁移记录文件失败: $e');
+      // 新目录中没有完整的记录时，本次运行继续使用原目录
+      if (oldDirectory != null && !await _hasRecordsFile()) {
+        _directory = oldDirectory;
+      }
+    }
+  }
+
+  Future<bool> _hasRecordsFile() async {
+    try {
+      return await (await _recordsFile()).exists();
+    } catch (_) {
+      return false;
+    }
   }
 
   /// 把 SharedPreferences 里的旧记录搬到文件，确认写入成功后再清除旧键。

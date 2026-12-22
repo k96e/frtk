@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../record_storage.dart';
 import '../rtcm.dart';
 
 /// RTCM 数据来源，每个来源录制到各自的文件
@@ -86,7 +86,7 @@ class RtcmRecorderProvider extends ChangeNotifier {
   List<RtcmRecording> _recordings = [];
 
   RtcmRecorderProvider({Future<Directory> Function()? resolveDirectory})
-      : _resolveDirectory = resolveDirectory ?? _defaultDirectory;
+      : _resolveDirectory = resolveDirectory ?? resolveRecordDirectory;
 
   bool get isRecording => _isRecording;
   Set<RtcmSource> get selectedSources => Set.unmodifiable(_selectedSources);
@@ -119,12 +119,6 @@ class RtcmRecorderProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(
         _sourcesKey, [for (final value in _selectedSources) value.name]);
-  }
-
-  static Future<Directory> _defaultDirectory() async {
-    final base = (Platform.isAndroid ? await getExternalStorageDirectory() : null) ??
-        await getApplicationDocumentsDirectory();
-    return Directory('${base.path}${Platform.pathSeparator}frtk_rtcm');
   }
 
   Future<Directory> _openDirectory() async {
@@ -220,7 +214,7 @@ class RtcmRecorderProvider extends ChangeNotifier {
     _notify();
   }
 
-  /// 正在写入的文件不允许分享或删除
+  /// 正在写入的文件不允许导出或删除
   bool isActive(RtcmRecording recording) =>
       _isRecording && _tracks.values.any((track) => track.path == recording.path);
 

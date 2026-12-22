@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 import '../providers/device_provider.dart';
 import '../providers/ntrip_provider.dart';
 import '../providers/rtcm_recorder_provider.dart';
+import 'export_sheet.dart';
 
 class RtcmRecordPanel extends StatefulWidget {
   const RtcmRecordPanel({super.key});
@@ -23,19 +23,13 @@ class _RtcmRecordPanelState extends State<RtcmRecordPanel> {
     });
   }
 
-  Future<void> _share(RtcmRecording recording) async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      if (Platform.isWindows) {
-        await Process.start('explorer.exe', ['/select,', recording.path]);
-      } else {
-        await Share.shareXFiles(
-          [XFile(recording.path, mimeType: 'application/octet-stream')],
-        );
-      }
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text("操作失败: $e")));
-    }
+  Future<void> _export(RtcmRecording recording) {
+    return showExportSheet(
+      context,
+      title: recording.name,
+      mimeType: 'application/octet-stream',
+      prepareFile: () async => File(recording.path),
+    );
   }
 
   Future<void> _confirmDelete(RtcmRecording recording) async {
@@ -248,9 +242,9 @@ class _RtcmRecordPanelState extends State<RtcmRecordPanel> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  icon: Icon(Platform.isWindows ? Icons.folder_open : Icons.share),
-                  tooltip: Platform.isWindows ? '在文件夹中显示' : '分享',
-                  onPressed: () => _share(recording),
+                  icon: const Icon(Icons.ios_share),
+                  tooltip: '导出',
+                  onPressed: () => _export(recording),
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline),
